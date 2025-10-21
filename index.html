@@ -1,0 +1,397 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Import Cost Calculator-2025（带实时汇率刷新）</title>
+  <style>
+    :root { --bg:#f7f9ff; --text:#0f1b3d; --muted:#55648a; --blue:#1e63ff; --blueBg: rgba(30,99,255,0.08); }
+    html,body{height:100%;}
+    body{margin:0; font:14px/1.5 system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,"PingFang SC","Noto Sans CJK SC","Microsoft YaHei",sans-serif; background:var(--bg); color:var(--text);} 
+    .container{max-width:980px; margin:32px auto; padding:0 16px;}
+    h1{font-size:24px; letter-spacing:.5px; margin:0 0 10px; color:#0a1a44;}
+    .sub{color:var(--muted); margin-bottom:20px}
+    .card{border:1px solid #c7d6ff; border-radius:14px; padding:16px 16px 10px; box-shadow:0 2px 10px rgba(26,61,178,.08); margin-bottom:16px;}
+    .blueBg{background:var(--blueBg);} /* 半透明蓝色纯色背景 */
+    .whiteBg{background:#ffffff;}       /* 纯白背景 */
+    .card h2{font-size:16px; margin:0 0 10px; color:#0a42c1}
+    .row{display:grid; grid-template-columns:260px 1fr 260px; gap:12px; align-items:center; padding:8px 0; border-bottom:1px dashed rgba(10,66,193,.25);}
+    .row:last-child{border-bottom:none}
+    label{color:#0f2c66}
+    input[type="number"], input[type="text"]{width:100%; box-sizing:border-box; background:#fff; color:#0f1b3d; border:1px solid #9fbbff; border-radius:10px; padding:8px 10px; outline:none}
+    input[type="number"]:focus{border-color:#1e63ff33; box-shadow:0 0 0 3px #1e63ff22}
+    .value{font-variant-numeric:tabular-nums; font-weight:600; color:#0a1a44; text-align:right;}
+    .hint{color:#6b7aa6; font-size:12px}
+    .muted{color:#54679c}
+    .highlight{font-weight:800; text-decoration:underline; color:#0a42c1; background:linear-gradient(transparent 60%, #cfe0ff 60%); padding:2px 4px; border-radius:6px;}
+    .footer{margin-top:18px; color:#5a6a96; font-size:12px}
+    /* 手动添加的刷新按钮样式 */
+    .refresh-section {
+      margin-top: 15px;
+    }
+    .refresh-section button {
+      padding: 8px 16px;
+      background-color: #007bff;
+      color: white;
+      border: none;
+      border-radius: 4px;
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>Import Cost Calculator-2025（带实时汇率刷新）</h1>
+    <div class="sub">本地单文件版。所有汇率均<strong>手工输入</strong>，结果统一四舍五入至<strong>4位小数</strong>。每个模块独占一行（不并列）。背景采用<strong>蓝色半透明 / 白色</strong>交替作为分节底色。</div>
+
+    <!-- 汇率与系统（手工） -->
+    <section class="card blueBg">
+      <h2>汇率与系统（手工输入）</h2>
+      <div class="row">
+        <label>汇率（欧元→人民币）</label>
+        <div>
+          <input id="rateEURCNY" type="number" step="0.0001" placeholder="示例：7.8000" />
+          <div class="hint">手工输入，精确到 4 位小数</div>
+        </div>
+        <div class="value" id="v_rateEURCNY" data-unit=" 人民币/欧元">-</div>
+      </div>
+      <div class="row">
+        <label>汇率（美元→人民币）</label>
+        <div>
+          <input id="rateUSDCNY" type="number" step="0.0001" placeholder="示例：7.1000" />
+          <div class="hint">手工输入，精确到 4 位小数</div>
+        </div>
+        <div class="value" id="v_rateUSDCNY" data-unit=" 人民币/美元">-</div>
+      </div>
+      <div class="row">
+        <label>汇率（欧元→美元，欧美）</label>
+        <div>
+          <input id="rateEURUSD" type="number" step="0.0001" placeholder="示例：1.0800" />
+          <div class="hint">用于将海运费（美元）换算为欧元；手工输入</div>
+        </div>
+        <div class="value" id="v_rateEURUSD" data-unit=" 美元/欧元">-</div>
+      </div>
+      <!-- 手动添加的刷新汇率按钮 -->
+      <div class="refresh-section">
+        <button onclick="refreshExchangeRates()">🔄 刷新汇率（从网络获取最新）</button>
+      </div>
+    </section>
+
+    <!-- 出厂成本模块 -->
+    <section class="card whiteBg">
+      <h2>出厂成本模块</h2>
+      <div class="row">
+        <label>成本单价（FCA，欧元/支）</label>
+        <div><input id="fcaPrice" type="number" step="0.0001" placeholder="如：1.2500" /></div>
+        <div class="value" id="v_fcaPrice" data-unit=" 欧元/支">-</div>
+      </div>
+      <div class="row">
+        <label>采购数量（支）</label>
+        <div><input id="qty" type="number" step="1" placeholder="如：10000" /></div>
+        <div class="value" id="v_qty" data-unit=" 支">-</div>
+      </div>
+      <div class="row">
+        <label>装瓶规格（升）</label>
+        <div><input id="bottleSizeL" type="number" step="0.0001" placeholder="如：0.7000（700ml）" /></div>
+        <div class="value" id="v_bottleSizeL" data-unit=" 升">-</div>
+      </div>
+      <div class="row">
+        <label>总金额（欧元）</label>
+        <div class="muted">= 成本单价 × 采购数量</div>
+        <div class="value" id="v_totalEUR" data-unit=" 欧元">-</div>
+      </div>
+      <div class="row">
+        <label>总金额（人民币）</label>
+        <div class="muted">= 总金额（欧元） × 汇率（欧元→人民币）</div>
+        <div class="value" id="v_totalCNY" data-unit=" 人民币">-</div>
+      </div>
+      <div class="row">
+        <label>体积数据（升）</label>
+        <div class="muted">= 装瓶规格（升） × 采购数量</div>
+        <div class="value" id="v_liters" data-unit=" 升">-</div>
+      </div>
+    </section>
+
+    <!-- 运输保险模块 -->
+    <section class="card blueBg">
+      <h2>运输保险模块</h2>
+      <div class="row">
+        <label>海运保险（欧元）</label>
+        <div class="muted">= 总金额（欧元） × 1.1 × 0.002</div>
+        <div class="value" id="v_insurance" data-unit=" 欧元">-</div>
+      </div>
+    </section>
+
+    <!-- 海运费模块 -->
+    <section class="card whiteBg">
+      <h2>海运费模块</h2>
+      <div class="row">
+        <label>海运费（美元）/柜（40呎）</label>
+        <div><input id="freightUSD" type="number" step="0.01" placeholder="如：2500" /></div>
+        <div class="value" id="v_freightUSD" data-unit=" 美元/柜">-</div>
+      </div>
+      <div class="row">
+        <label>海运费（欧元）/柜（40呎）</label>
+        <div class="muted">= 海运费（美元） × 汇率（欧元→美元）</div>
+        <div class="value" id="v_freightEUR" data-unit=" 欧元/柜">-</div>
+      </div>
+    </section>
+
+    <!-- CIF 汇总模块 -->
+    <section class="card blueBg">
+      <h2>CIF 汇总模块</h2>
+      <div class="row">
+        <label>CIF 总价（欧元）</label>
+        <div class="muted">= 总金额（欧元） + 海运保险 + 海运费（欧元）</div>
+        <div class="value" id="v_cifEUR" data-unit=" 欧元">-</div>
+      </div>
+      <div class="row">
+        <label>CIF 总价（人民币）</label>
+        <div class="muted">= CIF 总价（欧元） × 汇率（欧元→人民币）</div>
+        <div class="value" id="v_cifCNY" data-unit=" 人民币">-</div>
+      </div>
+    </section>
+
+    <!-- 关税模块 -->
+    <section class="card whiteBg">
+      <h2>关税模块</h2>
+      <div class="row">
+        <label>关税（人民币）</label>
+        <div class="muted">= CIF 总价（人民币） × 10%</div>
+        <div class="value" id="v_duty" data-unit=" 人民币">-</div>
+      </div>
+    </section>
+
+    <!-- 消费税模块 -->
+    <section class="card blueBg">
+      <h2>消费税模块</h2>
+      <div class="row">
+        <label>从价消费税（人民币）</label>
+        <div class="muted">= ((CIF 人民币 + 关税) / (1 - 20%)) × 20%</div>
+        <div class="value" id="v_exciseAd" data-unit=" 人民币">-</div>
+      </div>
+      <div class="row">
+        <label>从量消费税（人民币）</label>
+        <div class="muted">= 体积数据（升） × 0.912</div>
+        <div class="value" id="v_exciseSp" data-unit=" 人民币">-</div>
+      </div>
+      <div class="row">
+        <label>消费税汇总（人民币）</label>
+        <div class="muted">= 从价消费税 + 从量消费税</div>
+        <div class="value" id="v_exciseSum" data-unit=" 人民币">-</div>
+      </div>
+    </section>
+
+    <!-- 增值税模块 -->
+    <section class="card whiteBg">
+      <h2>增值税模块</h2>
+      <div class="row">
+        <label>进口增值税（人民币）</label>
+        <div class="muted">= (CIF 人民币 + 关税 + 消费税汇总) × 13%</div>
+        <div class="value" id="v_vat" data-unit=" 人民币">-</div>
+      </div>
+    </section>
+
+    <!-- 进口税费汇总 -->
+    <section class="card blueBg">
+      <h2>进口税费汇总模块</h2>
+      <div class="row">
+        <label>进口税费汇总（人民币）</label>
+        <div class="muted">= 关税 + 消费税汇总 + 进口增值税</div>
+        <div class="value" id="v_taxSum" data-unit=" 人民币">-</div>
+      </div>
+    </section>
+
+    <!-- 成本汇算模块 -->
+    <section class="card whiteBg">
+      <h2>成本汇算模块</h2>
+      <div class="row">
+        <label>总进口成本（人民币）</label>
+        <div class="muted">= CIF 人民币 + 进口税费汇总</div>
+        <div class="value" id="v_totalImportCost" data-unit=" 人民币">-</div>
+      </div>
+      <div class="row">
+        <label>单位成本 / 支（人民币）</label>
+        <div class="muted">= 总进口成本 ÷ 采购数量</div>
+        <div class="value highlight" id="v_unitCost" data-unit=" 人民币/支">-</div>
+      </div>
+    </section>
+
+    <div class="footer">
+      说明：本工具不联网获取汇率。请在“汇率与系统”模块手工输入三项汇率后开始计算。系统会将填写的数字保存到本地浏览器存储中（仅本机）。<br>
+      ✅ 现已支持：点击“刷新汇率”按钮，从 Frankfurter.app 获取最新 EUR→USD、USD→CNY，并自动计算 EUR→CNY。
+    </div>
+  </div>
+
+  <script>
+    function r4(n){ if(!isFinite(n)) return 0; return Math.round((+n + Number.EPSILON) * 10000) / 10000; }
+    function show(n){ return isFinite(n) ? r4(n).toFixed(4) : '-'; }
+    function put(el, n){
+      const unit = el.dataset.unit || '';
+      el.textContent = show(n) + (unit ? unit : '');
+    }
+
+    const el = id => document.getElementById(id);
+    const inputs = {
+      rateEURCNY: el('rateEURCNY'),
+      rateUSDCNY: el('rateUSDCNY'),
+      rateEURUSD: el('rateEURUSD'),
+      fcaPrice: el('fcaPrice'),
+      qty: el('qty'),
+      bottleSizeL: el('bottleSizeL'),
+      freightUSD: el('freightUSD')
+    };
+
+    const outs = {
+      rateEURCNY: el('v_rateEURCNY'),
+      rateUSDCNY: el('v_rateUSDCNY'),
+      rateEURUSD: el('v_rateEURUSD'),
+      fcaPrice: el('v_fcaPrice'),
+      qty: el('v_qty'),
+      bottleSizeL: el('v_bottleSizeL'),
+      totalEUR: el('v_totalEUR'),
+      totalCNY: el('v_totalCNY'),
+      liters: el('v_liters'),
+      insurance: el('v_insurance'),
+      freightUSD: el('v_freightUSD'),
+      freightEUR: el('v_freightEUR'),
+      cifEUR: el('v_cifEUR'),
+      cifCNY: el('v_cifCNY'),
+      duty: el('v_duty'),
+      exciseAd: el('v_exciseAd'),
+      exciseSp: el('v_exciseSp'),
+      exciseSum: el('v_exciseSum'),
+      vat: el('v_vat'),
+      taxSum: el('v_taxSum'),
+      totalImportCost: el('v_totalImportCost'),
+      unitCost: el('v_unitCost')
+    };
+
+    const LS_KEY = 'cost-calc-v2025-r5';
+    function save(){
+      const data = {};
+      for(const k in inputs){ data[k] = inputs[k].value; }
+      localStorage.setItem(LS_KEY, JSON.stringify(data));
+    }
+    function load(){
+      try{
+        const raw = localStorage.getItem(LS_KEY); if(!raw) return;
+        const data = JSON.parse(raw);
+        for(const k in inputs){ if(data[k] !== undefined) inputs[k].value = data[k]; }
+      }catch(e){}
+    }
+
+    function calc(){
+      const rateEURCNY = +inputs.rateEURCNY.value || 0;
+      const rateEURUSD = +inputs.rateEURUSD.value || 0;
+      const fcaPrice = +inputs.fcaPrice.value || 0;
+      const qty = Math.max(0, Math.floor(+inputs.qty.value || 0));
+      const bottleSizeL = +inputs.bottleSizeL.value || 0;
+      const liters = r4(bottleSizeL * qty);
+      const freightUSD = +inputs.freightUSD.value || 0;
+
+      const totalEUR = r4(fcaPrice * qty);
+      const totalCNY = r4(totalEUR * rateEURCNY);
+
+      const insurance = r4(totalEUR * 1.1 * 0.002);
+
+      const freightEUR = r4(freightUSD * rateEURUSD);
+
+      const cifEUR = r4(totalEUR + insurance + freightEUR);
+      const cifCNY = r4(cifEUR * rateEURCNY);
+
+      const duty = r4(cifCNY * 0.10);
+
+      const exciseAd = r4(((cifCNY + duty) / (1 - 0.20)) * 0.20);
+      const exciseSp = r4(liters * 0.912);
+      const exciseSum = r4(exciseAd + exciseSp);
+
+      const vat = r4((cifCNY + duty + exciseSum) * 0.13);
+
+      const taxSum = r4(duty + exciseSum + vat);
+      const totalImportCost = r4(cifCNY + taxSum);
+      const unitCost = qty > 0 ? r4(totalImportCost / qty) : 0;
+
+      put(outs.rateEURCNY, rateEURCNY);
+      put(outs.rateUSDCNY, +inputs.rateUSDCNY.value || 0);
+      put(outs.rateEURUSD, rateEURUSD);
+      put(outs.fcaPrice, fcaPrice);
+      put(outs.qty, qty || 0);
+      put(outs.bottleSizeL, bottleSizeL);
+      put(outs.totalEUR, totalEUR);
+      put(outs.totalCNY, totalCNY);
+      put(outs.liters, liters);
+      put(outs.insurance, insurance);
+      put(outs.freightUSD, freightUSD);
+      put(outs.freightEUR, freightEUR);
+      put(outs.cifEUR, cifEUR);
+      put(outs.cifCNY, cifCNY);
+      put(outs.duty, duty);
+      put(outs.exciseAd, exciseAd);
+      put(outs.exciseSp, exciseSp);
+      put(outs.exciseSum, exciseSum);
+      put(outs.vat, vat);
+      put(outs.taxSum, taxSum);
+      put(outs.totalImportCost, totalImportCost);
+      put(outs.unitCost, unitCost);
+
+      save();
+    }
+
+    for(const k in inputs){ inputs[k].addEventListener('input', calc); }
+
+    load();
+    calc();
+
+    // ========== 新增：手动刷新汇率函数 ==========
+    async function refreshExchangeRates() {
+      const button = event.target;
+      const originalText = button.textContent;
+      button.textContent = '⏳ 获取中...';
+      button.disabled = true;
+
+      try {
+        // 1. 获取 EUR -> USD 汇率
+        const responseEUR = await fetch('https://api.frankfurter.app/latest?from=EUR');
+        if (!responseEUR.ok) throw new Error('获取 EUR→USD 汇率失败');
+        const dataEUR = await responseEUR.json();
+        const rateEURUSD = dataEUR.rates.USD;
+
+        // 2. 获取 USD -> CNY 汇率
+        const responseUSD = await fetch('https://api.frankfurter.app/latest?from=USD');
+        if (!responseUSD.ok) throw new Error('获取 USD→CNY 汇率失败');
+        const dataUSD = await responseUSD.json();
+        const rateUSDCNY = dataUSD.rates.CNY;
+
+        // 3. 计算 EUR -> CNY = EUR->USD * USD->CNY
+        const rateEURCNY = r4(rateEURUSD * rateUSDCNY);
+
+        // 4. 填入到对应输入框
+        inputs.rateEURUSD.value = rateEURUSD.toFixed(4);
+        inputs.rateUSDCNY.value = rateUSDCNY.toFixed(4);
+        inputs.rateEURCNY.value = rateEURCNY.toFixed(4);
+
+        // 5. 更新显示
+        put(outs.rateEURUSD, rateEURUSD);
+        put(outs.rateUSDCNY, rateUSDCNY);
+        put(outs.rateEURCNY, rateEURCNY);
+
+        alert('✅ 汇率已更新！\n' +
+              'EUR → USD: ' + rateEURUSD.toFixed(4) + '\n' +
+              'USD → CNY: ' + rateUSDCNY.toFixed(4) + '\n' +
+              'EUR → CNY: ' + rateEURCNY.toFixed(4));
+
+        // 6. 重新计算
+        calc();
+
+      } catch (error) {
+        console.error('刷新汇率失败:', error);
+        alert('❌ 获取实时汇率失败，将保持原有手动输入的汇率。\n错误信息：' + error.message);
+      } finally {
+        button.textContent = originalText;
+        button.disabled = false;
+      }
+    }
+  </script>
+</body>
+</html>
